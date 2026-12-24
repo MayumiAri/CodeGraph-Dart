@@ -50,6 +50,7 @@ codegraph-java.workspace = true
 codegraph-cpp.workspace = true
 codegraph-kotlin.workspace = true
 codegraph-csharp.workspace = true
+codegraph-dart.workspace = true
 codegraph-php.workspace = true
 codegraph-ruby.workspace = true
 codegraph-swift.workspace = true
@@ -60,7 +61,6 @@ codegraph-verilog.workspace = true
 # 30.7 MB; none of these appear in any indexed workspace (PostHog, 90d).
 codegraph-cobol = { workspace = true, optional = true }
 codegraph-fortran = { workspace = true, optional = true }
-codegraph-dart = { workspace = true, optional = true }
 codegraph-zig = { workspace = true, optional = true }
 codegraph-lua.workspace = true
 codegraph-groovy.workspace = true
@@ -99,7 +99,6 @@ rayon = "1.10"
 extra-languages = [
     "dep:codegraph-cobol",
     "dep:codegraph-fortran",
-    "dep:codegraph-dart",
     "dep:codegraph-zig",
     "dep:codegraph-r",
     "dep:codegraph-perl",

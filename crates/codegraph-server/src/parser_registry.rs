@@ -12,7 +12,6 @@ use codegraph_cobol::CobolParser;
 use codegraph_cpp::CppParser;
 use codegraph_csharp::CSharpParser;
 use codegraph_css::CssParser;
-#[cfg(feature = "extra-languages")]
 use codegraph_dart::DartParser;
 use codegraph_dockerfile::DockerfileParser;
 use codegraph_elixir::ElixirParser;
@@ -62,7 +61,6 @@ pub struct ParserRegistry {
     cpp: Arc<CppParser>,
     css: Arc<CssParser>,
     csharp: Arc<CSharpParser>,
-    #[cfg(feature = "extra-languages")]
     dart: Arc<DartParser>,
     dockerfile: Arc<DockerfileParser>,
     elixir: Arc<ElixirParser>,
@@ -117,7 +115,6 @@ impl ParserRegistry {
             cpp: Arc::new(CppParser::with_config(config.clone())),
             css: Arc::new(CssParser::with_config(config.clone())),
             csharp: Arc::new(CSharpParser::with_config(config.clone())),
-            #[cfg(feature = "extra-languages")]
             dart: Arc::new(DartParser::with_config(config.clone())),
             dockerfile: Arc::new(DockerfileParser::with_config(config.clone())),
             elixir: Arc::new(ElixirParser::with_config(config.clone())),
@@ -167,7 +164,6 @@ impl ParserRegistry {
             "cpp" | "c++" => Some(self.cpp.clone()),
             "css" => Some(self.css.clone()),
             "csharp" | "c#" => Some(self.csharp.clone()),
-            #[cfg(feature = "extra-languages")]
             "dart" => Some(self.dart.clone()),
             "dockerfile" | "containerfile" => Some(self.dockerfile.clone()),
             "elixir" => Some(self.elixir.clone()),
@@ -224,6 +220,7 @@ impl ParserRegistry {
             self.css.clone(),
             self.csharp.clone(),
             self.dockerfile.clone(),
+            self.dart.clone(),
             self.elixir.clone(),
             self.elm.clone(),
             self.erlang.clone(),
@@ -250,14 +247,13 @@ impl ParserRegistry {
             self.verilog.clone(),
             self.yaml.clone(),
         ];
-        // Gated grammars handle distinct extensions (.cob/.dart/.f90/.pl/.r/.zig),
+        // Gated grammars handle distinct extensions (.cob/.f90/.pl/.r/.zig),
         // so appending them keeps resolution identical.
         #[cfg(feature = "extra-languages")]
         {
             // Explicit element type coerces each Arc<ConcreteParser> to the trait object.
-            let extra: [Arc<dyn CodeParser>; 6] = [
+            let extra: [Arc<dyn CodeParser>; 5] = [
                 self.cobol.clone(),
-                self.dart.clone(),
                 self.fortran.clone(),
                 self.perl.clone(),
                 self.r.clone(),
@@ -280,7 +276,6 @@ impl ParserRegistry {
         extensions.extend(self.cpp.file_extensions().iter().copied());
         extensions.extend(self.css.file_extensions().iter().copied());
         extensions.extend(self.csharp.file_extensions().iter().copied());
-        #[cfg(feature = "extra-languages")]
         extensions.extend(self.dart.file_extensions().iter().copied());
         extensions.extend(self.dockerfile.file_extensions().iter().copied());
         extensions.extend(self.elixir.file_extensions().iter().copied());
@@ -329,6 +324,7 @@ impl ParserRegistry {
             ("cpp", self.cpp.metrics()),
             ("css", self.css.metrics()),
             ("csharp", self.csharp.metrics()),
+            ("dart", self.dart.metrics()),
             ("dockerfile", self.dockerfile.metrics()),
             ("elixir", self.elixir.metrics()),
             ("elm", self.elm.metrics()),
@@ -359,7 +355,6 @@ impl ParserRegistry {
         #[cfg(feature = "extra-languages")]
         metrics.extend([
             ("cobol", self.cobol.metrics()),
-            ("dart", self.dart.metrics()),
             ("fortran", self.fortran.metrics()),
             ("perl", self.perl.metrics()),
             ("r", self.r.metrics()),
@@ -421,7 +416,9 @@ impl ParserRegistry {
             Some("csharp")
         } else if self.css.can_parse(path) {
             Some("css")
-        } else if self.dockerfile.can_parse(path) {
+        } else if self.dart.can_parse(path) {
+            Some("dart")
+        }  else if self.dockerfile.can_parse(path) {
             Some("dockerfile")
         } else if self.elixir.can_parse(path) {
             Some("elixir")
@@ -486,14 +483,12 @@ impl ParserRegistry {
         }
     }
 
-    /// Resolve a path to one of the `extra-languages` grammars (cobol / dart /
+    /// Resolve a path to one of the `extra-languages` grammars (cobol /
     /// fortran / perl / r / zig). `None` when the feature is disabled.
     #[cfg(feature = "extra-languages")]
     fn extra_language_for_path(&self, path: &Path) -> Option<&'static str> {
         if self.cobol.can_parse(path) {
             Some("cobol")
-        } else if self.dart.can_parse(path) {
-            Some("dart")
         } else if self.fortran.can_parse(path) {
             Some("fortran")
         } else if self.perl.can_parse(path) {
@@ -534,7 +529,6 @@ mod tests {
         assert!(registry.get_parser("cobol").is_some());
         assert!(registry.get_parser("cpp").is_some());
         assert!(registry.get_parser("csharp").is_some());
-        #[cfg(feature = "extra-languages")]
         assert!(registry.get_parser("dart").is_some());
         #[cfg(feature = "extra-languages")]
         assert!(registry.get_parser("fortran").is_some());
@@ -596,7 +590,6 @@ mod tests {
         assert!(registry.get_parser("Swift").is_some());
         assert!(registry.get_parser("TCL").is_some());
         assert!(registry.get_parser("TypeScript").is_some());
-        #[cfg(feature = "extra-languages")]
         assert!(registry.get_parser("Dart").is_some());
         assert!(registry.get_parser("Lua").is_some());
         assert!(registry.get_parser("Groovy").is_some());
@@ -675,7 +668,6 @@ mod tests {
         assert!(registry
             .parser_for_path(&PathBuf::from("test.sv"))
             .is_some());
-        #[cfg(feature = "extra-languages")]
         assert!(registry
             .parser_for_path(&PathBuf::from("test.dart"))
             .is_some());
@@ -753,7 +745,6 @@ mod tests {
         assert!(registry.can_parse(Path::new("test.swift")));
         assert!(registry.can_parse(Path::new("test.tcl")));
         assert!(registry.can_parse(Path::new("test.ts")));
-        #[cfg(feature = "extra-languages")]
         assert!(registry.can_parse(Path::new("test.dart")));
         #[cfg(feature = "extra-languages")]
         assert!(registry.can_parse(Path::new("test.zig")));
@@ -780,6 +771,7 @@ mod tests {
             "cpp",
             "css",
             "csharp",
+            "dart",
             "dockerfile",
             "elixir",
             "elm",
@@ -809,7 +801,7 @@ mod tests {
         ];
         // Gated grammars are appended after the base set (see `all_metrics`).
         #[cfg(feature = "extra-languages")]
-        expected.extend(["cobol", "dart", "fortran", "perl", "r", "zig"]);
+        expected.extend(["cobol", "fortran", "perl", "r", "zig"]);
         assert_eq!(metrics.len(), expected.len());
         assert_eq!(names, expected);
     }
@@ -907,7 +899,6 @@ mod tests {
             registry.language_for_path(&PathBuf::from("test.sv")),
             Some("verilog")
         );
-        #[cfg(feature = "extra-languages")]
         assert_eq!(
             registry.language_for_path(&PathBuf::from("test.dart")),
             Some("dart")

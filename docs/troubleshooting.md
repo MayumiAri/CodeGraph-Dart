@@ -39,7 +39,7 @@ A workspace made only of, say, Markdown, JSON and images has nothing for the par
 
 Two non-obvious variants of this:
 
-- **Community build limits.** COBOL, Fortran, Perl, Dart, Zig and R are only compiled into builds made with `--features extra-languages`. A project written entirely in one of those indexes as zero files on the default community engine.
+- **Community build limits.** COBOL, Fortran, Perl, Zig and R are only compiled into builds made with `--features extra-languages`. A project written entirely in one of those indexes as zero files on the default community engine.
 - **File size cap.** Files larger than `codegraph.maxFileSizeKB` (default 1024 KB) are skipped. Generated single-file sources can exceed it; raise the setting if that is your case.
 
 ### Files are present and it still indexes zero
