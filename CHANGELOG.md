@@ -75,7 +75,7 @@ Keyword search keeps working while that runs.
 - **Static embedding model.** `--embedding-model static` (VS Code: `codegraph.embeddingModel`) uses a distilled, ONNX-free model.
   It embeds roughly 70x faster and reaches about 90% of the default BGE model's search quality end to end.
   The model ships with the VS Code extension and is fetched by the npm install; BGE stays the default.
-- COBOL, Fortran, Perl, Zig and R parsers moved behind the `extra-languages` build feature, cutting the engine by 25 MB.
+- COBOL, Fortran, Perl, Dart, Zig and R parsers moved behind the `extra-languages` build feature, cutting the engine by 25 MB.
   Telemetry showed no indexed workspace using them.
 
 ## [0.18.0 - 0.18.6] - 2026-06-01 to 2026-06-17

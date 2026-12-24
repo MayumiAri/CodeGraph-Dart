@@ -418,7 +418,7 @@ impl ParserRegistry {
             Some("css")
         } else if self.dart.can_parse(path) {
             Some("dart")
-        }  else if self.dockerfile.can_parse(path) {
+        } else if self.dockerfile.can_parse(path) {
             Some("dockerfile")
         } else if self.elixir.can_parse(path) {
             Some("elixir")

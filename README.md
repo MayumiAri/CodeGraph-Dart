@@ -393,7 +393,7 @@ HTTP handler detection: Python (FastAPI/Flask/Django), TypeScript (NestJS), Java
 > **Community vs full builds:** COBOL, Fortran, Perl, Zig, and R are
 > compiled only with `--features extra-languages`. The default community binary
 > omits them — they had zero usage in telemetry and their tree-sitter grammars
-> add ~25 MB (COBOL's parse tables alone are 30 MB). The other 32 languages are
+> add ~25 MB (COBOL's parse tables alone are 30 MB). The other 33 languages are
 > always available.
 
 ---

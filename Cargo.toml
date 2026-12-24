@@ -137,3 +137,14 @@ codegraph-memory = { path = "crates/codegraph-memory" }
 opt-level = 3
 lto = true
 codegen-units = 1
+
+[patch.crates-io.esaxx-rs]
+git = "https://github.com/ocentra/esaxx-rs"
+rev = "4f4fd5acd624e43c770a0d198fcaa9d97bfd7f0b"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.test]
+debug = 0

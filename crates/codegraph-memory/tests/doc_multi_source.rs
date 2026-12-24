@@ -110,7 +110,9 @@ fn indexing_a_second_source_does_not_evict_the_first() {
         );
 
         // And it must still be findable, which is the user-visible symptom.
-        let hits = store.search("marker-architecture-7 subsystem", 3).expect("search");
+        let hits = store
+            .search("marker-architecture-7 subsystem", 3)
+            .expect("search");
         for hit in &hits {
             let file = std::path::Path::new(&hit.chunk.source_file);
             println!(
@@ -137,7 +139,11 @@ fn indexing_a_second_source_does_not_evict_the_first() {
             .get_chunks_by_source(&onboard_path.to_string_lossy())
             .len(),
     );
-    assert_eq!(store.list_sources().len(), 2, "both sources survive a reopen");
+    assert_eq!(
+        store.list_sources().len(),
+        2,
+        "both sources survive a reopen"
+    );
     assert_eq!(
         store
             .get_chunks_by_source(&arch_path.to_string_lossy())
