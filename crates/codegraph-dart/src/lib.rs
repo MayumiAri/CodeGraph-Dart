@@ -4,11 +4,13 @@
 //! Dart parser for CodeGraph
 
 mod extractor;
+mod import_resolution;
 mod mapper;
 mod parser_impl;
 mod ts_dart;
 mod visitor;
 
+pub use import_resolution::resolve_file_imports;
 pub use parser_impl::DartParser;
 
 #[cfg(test)]

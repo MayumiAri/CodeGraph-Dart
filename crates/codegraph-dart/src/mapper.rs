@@ -3,6 +3,7 @@
 
 //! Mapper for converting CodeIR to CodeGraph nodes and edges
 
+use crate::import_resolution::is_file_import;
 use codegraph::{CodeGraph, EdgeType, NodeId, NodeType, PropertyMap};
 use codegraph_parser_api::{CodeIR, FileInfo, ParserError};
 use std::collections::HashMap;
@@ -19,10 +20,17 @@ pub(crate) fn ir_to_graph(
     let mut class_ids = Vec::new();
     let mut trait_ids = Vec::new();
     let mut import_ids = Vec::new();
+    let file_imports: Vec<String> = ir
+        .imports
+        .iter()
+        .filter(|import| is_file_import(&import.imported))
+        .map(|import| import.imported.clone())
+        .collect();
+    let file_props = PropertyMap::new().with("dart_file_imports", file_imports);
 
     // Create module/file node
     let file_id = if let Some(ref module) = ir.module {
-        let mut props = PropertyMap::new()
+        let mut props = file_props
             .with("name", module.name.clone())
             .with("path", module.path.clone())
             .with("language", module.language.clone())
@@ -43,7 +51,7 @@ pub(crate) fn ir_to_graph(
             .and_then(|s| s.to_str())
             .unwrap_or("unknown")
             .to_string();
-        let props = PropertyMap::new()
+        let props = file_props
             .with("name", name.clone())
             .with("path", file_path.display().to_string())
             .with("language", "dart");
@@ -54,6 +62,10 @@ pub(crate) fn ir_to_graph(
         node_map.insert(name, id);
         id
     };
+
+    // Map call targets independently of file, type, and import names.
+    let mut callable_nodes = HashMap::new();
+    let mut member_functions = Vec::new();
 
     // Add functions
     for func in &ir.functions {
@@ -106,15 +118,15 @@ pub(crate) fn ir_to_graph(
             .add_node(NodeType::Function, props)
             .map_err(|e| ParserError::GraphError(e.to_string()))?;
 
-        node_map.insert(func.name.clone(), func_id);
+        let call_name = match &func.parent_class {
+            Some(class) => format!("{class}#{}", func.name),
+            None => func.name.clone(),
+        };
+        callable_nodes.insert(call_name, func_id);
         function_ids.push(func_id);
 
         if let Some(ref parent_class) = func.parent_class {
-            if let Some(&class_id) = node_map.get(parent_class) {
-                graph
-                    .add_edge(class_id, func_id, EdgeType::Contains, PropertyMap::new())
-                    .map_err(|e| ParserError::GraphError(e.to_string()))?;
-            }
+            member_functions.push((parent_class, func_id));
         } else {
             graph
                 .add_edge(file_id, func_id, EdgeType::Contains, PropertyMap::new())
@@ -176,7 +188,7 @@ pub(crate) fn ir_to_graph(
                 .add_node(NodeType::Function, method_props)
                 .map_err(|e| ParserError::GraphError(e.to_string()))?;
 
-            node_map.insert(method_name, method_id);
+            callable_nodes.insert(method_name, method_id);
             function_ids.push(method_id);
 
             graph
@@ -207,6 +219,14 @@ pub(crate) fn ir_to_graph(
 
         graph
             .add_edge(file_id, trait_id, EdgeType::Contains, PropertyMap::new())
+            .map_err(|e| ParserError::GraphError(e.to_string()))?;
+    }
+
+    // Member declarations were indexed before their enclosing types.
+    for (parent, member) in member_functions {
+        let owner = node_map.get(parent).copied().unwrap_or(file_id);
+        graph
+            .add_edge(owner, member, EdgeType::Contains, PropertyMap::new())
             .map_err(|e| ParserError::GraphError(e.to_string()))?;
     }
 
@@ -247,8 +267,12 @@ pub(crate) fn ir_to_graph(
 
     // Add call relationships
     for call in &ir.calls {
-        if let Some(&caller_id) = node_map.get(&call.caller) {
-            if let Some(&callee_id) = node_map.get(&call.callee) {
+        if let Some(&caller_id) = callable_nodes.get(&call.caller) {
+            let local_method = call
+                .caller
+                .rsplit_once('#')
+                .and_then(|(class, _)| callable_nodes.get(&format!("{class}#{}", call.callee)));
+            if let Some(&callee_id) = local_method.or_else(|| callable_nodes.get(&call.callee)) {
                 let edge_props = PropertyMap::new()
                     .with("call_site_line", call.call_site_line as i64)
                     .with("is_direct", call.is_direct);

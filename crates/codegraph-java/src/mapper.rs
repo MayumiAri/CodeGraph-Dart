@@ -77,6 +77,11 @@ pub fn ir_to_graph(
         }
         if let Some(ref parent) = func.parent_class {
             props = props.with("parent_class", parent.clone());
+            if func.is_static {
+                props = props
+                    .with("qualified_name", format!("{parent}::{}", func.name))
+                    .with("java_static_call_target", true);
+            }
         }
         if !func.parameters.is_empty() {
             let param_names: Vec<String> = func.parameters.iter().map(|p| p.name.clone()).collect();
@@ -298,10 +303,17 @@ pub fn ir_to_graph(
                     .add_edge(caller_id, callee_id, EdgeType::Calls, edge_props)
                     .map_err(|e| ParserError::GraphError(e.to_string()))?;
             } else {
+                let owner = graph
+                    .get_node(caller_id)
+                    .ok()
+                    .and_then(|node| node.properties.get_string("parent_class"));
                 unresolved_calls
                     .entry(call.caller.clone())
                     .or_default()
-                    .push(call.callee.clone());
+                    .push(
+                        java_static_call_name(ir, owner, &call.callee)
+                            .unwrap_or_else(|| call.callee.clone()),
+                    );
             }
         }
     }
@@ -377,6 +389,37 @@ pub fn ir_to_graph(
         line_count,
         byte_count: 0,
     })
+}
+
+fn java_static_call_name(ir: &CodeIR, caller_class: Option<&str>, callee: &str) -> Option<String> {
+    let (receiver, method) = callee.rsplit_once('.')?;
+    let simple_name = receiver.rsplit('.').next()?;
+    // Java's syntax tree alone does not distinguish a type from a variable here.
+    // Resolve type-like names only against indexed static declarations.
+    if !simple_name.starts_with(char::is_uppercase)
+        || !receiver.split('.').all(|part| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '$')
+        })
+    {
+        return None;
+    }
+    if receiver.contains('.') {
+        return Some(format!("{receiver}::{method}"));
+    }
+    if let Some(import) = ir
+        .imports
+        .iter()
+        .find(|import| !import.is_wildcard && import.imported.rsplit('.').next() == Some(receiver))
+    {
+        return Some(format!("{}::{method}", import.imported));
+    }
+    match caller_class.and_then(|class| class.rsplit_once('.')) {
+        Some((package, _)) => Some(format!("{package}.{receiver}::{method}")),
+        None => Some(format!("{receiver}::{method}")),
+    }
 }
 
 /// Detect Java HTTP handler annotations (Spring MVC, JAX-RS).

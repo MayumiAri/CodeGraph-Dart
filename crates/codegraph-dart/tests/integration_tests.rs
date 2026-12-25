@@ -131,23 +131,159 @@ fn test_parse_sample_app_imports() {
 }
 
 #[test]
-fn test_parse_sample_app_calls() {
+fn test_file_imports_link_to_indexed_files_and_survive_reindex() {
+    use codegraph::{Direction, EdgeType, NodeType};
+    use std::fs;
+
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path();
+    for dir in [".dart_tool", "lib", "test", "unrelated/lib"] {
+        fs::create_dir_all(root.join(dir)).unwrap();
+    }
+    fs::write(
+        root.join(".dart_tool/package_config.json"),
+        r#"{"configVersion":2,"packages":[{"name":"app","rootUri":"../","packageUri":"lib/"}]}"#,
+    )
+    .unwrap();
+
+    let parser = DartParser::new();
+    let mut graph = CodeGraph::in_memory().unwrap();
+    let sources = [
+        (
+            "test/widget_test.dart",
+            "import 'package:app/main.dart'; import 'package:flutter/material.dart'; import '../lib/helper.dart';",
+        ),
+        ("lib/main.dart", "void main() {}"),
+        ("unrelated/lib/main.dart", "void main() {}"),
+        ("lib/helper.dart", "void helper() {}"),
+    ];
+    let ids: Vec<_> = sources
+        .iter()
+        .map(|(relative, text)| {
+            let path = root.join(relative);
+            fs::write(&path, text).unwrap();
+            parser.parse_file(&path, &mut graph).unwrap().file_id
+        })
+        .collect();
+    let imports = |graph: &CodeGraph| {
+        graph
+            .get_neighbors_by_edge_type(ids[0], Direction::Outgoing, EdgeType::Imports)
+            .unwrap()
+    };
+
+    codegraph_dart::resolve_file_imports(&mut graph);
+    let resolved = imports(&graph);
+    assert_eq!(resolved.len(), 3);
+    assert!(resolved.contains(&ids[1]));
+    assert!(!resolved.contains(&ids[2]));
+    assert!(resolved.contains(&ids[3]));
+    assert!(resolved.iter().any(
+        |&id| graph.get_node(id).unwrap().properties.get_string("name")
+            == Some("package:flutter/material.dart")
+    ));
+    let edge_count = graph.edge_count();
+    codegraph_dart::resolve_file_imports(&mut graph);
+    assert_eq!(graph.edge_count(), edge_count);
+
+    graph.delete_node(ids[1]).unwrap();
+    codegraph_dart::resolve_file_imports(&mut graph);
+    assert!(imports(&graph).iter().any(|&id| {
+        let node = graph.get_node(id).unwrap();
+        node.node_type == NodeType::Module
+            && node.properties.get_string("name") == Some("package:app/main.dart")
+    }));
+    let replacement = parser
+        .parse_file(&root.join("lib/main.dart"), &mut graph)
+        .unwrap();
+    codegraph_dart::resolve_file_imports(&mut graph);
+    assert_eq!(imports(&graph).len(), 3);
+    assert!(imports(&graph).contains(&replacement.file_id));
+}
+
+#[test]
+fn test_dart_call_edges_resolve_receiver_types() {
+    use codegraph::{Direction, EdgeType};
+
+    let source = r#"
+class Other {
+  void divide() {}
+  void move() {}
+}
+
+class Cell {
+  void divide() { move(); }
+  void move() {}
+  int get value => compute();
+  int compute() => 1;
+}
+
+void main() {
+  final cell = Cell();
+  cell.divide();
+  {
+    final cell = Other();
+    cell.divide();
+  }
+  cell.move();
+}
+
+void dynamicCall(dynamic unknown) { unknown.divide(); }
+"#;
     let parser = DartParser::new();
     let mut graph = CodeGraph::in_memory().unwrap();
 
-    let _file_info = parser
-        .parse_source(SAMPLE_APP, Path::new("sample_app.dart"), &mut graph)
+    let file = parser
+        .parse_source(source, Path::new("call_edges.dart"), &mut graph)
         .unwrap();
 
-    // Check that graph has edges (call relationships should exist)
-    let edge_count = graph.edge_count();
-    assert!(
-        edge_count >= 1,
-        "Expected at least 1 edge (call relationships), found {}",
-        edge_count
+    let symbol = |id| {
+        let node = graph.get_node(id).unwrap();
+        let name = node.properties.get_string("name").unwrap();
+        match node.properties.get_string("parent_class") {
+            Some(class) => format!("{class}.{name}"),
+            None => name.to_string(),
+        }
+    };
+    let callees = |caller: &str| {
+        let id = *file
+            .functions
+            .iter()
+            .find(|&&id| symbol(id) == caller)
+            .unwrap();
+        let mut names: Vec<_> = graph
+            .get_neighbors_by_edge_type(id, Direction::Outgoing, EdgeType::Calls)
+            .unwrap()
+            .into_iter()
+            .map(symbol)
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(
+        callees("main"),
+        ["Cell.divide", "Cell.move", "Other.divide"]
     );
+    assert_eq!(callees("Cell.divide"), ["Cell.move"]);
+    assert_eq!(callees("Cell.value"), ["Cell.compute"]);
+    assert!(callees("Other.divide").is_empty());
+    assert!(callees("dynamicCall").is_empty());
 
-    println!("Total edges found: {}", edge_count);
+    let class = *file
+        .classes
+        .iter()
+        .find(|&&id| symbol(id) == "Cell")
+        .unwrap();
+    let mut members: Vec<_> = graph
+        .get_neighbors_by_edge_type(class, Direction::Outgoing, EdgeType::Contains)
+        .unwrap()
+        .into_iter()
+        .map(symbol)
+        .collect();
+    members.sort();
+    assert_eq!(
+        members,
+        ["Cell.compute", "Cell.divide", "Cell.move", "Cell.value"]
+    );
 }
 
 #[test]

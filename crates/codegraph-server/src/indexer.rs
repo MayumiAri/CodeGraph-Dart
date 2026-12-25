@@ -260,12 +260,11 @@ impl IndexConfig {
             // CMake out-of-source build dirs
             "cmake-build-debug",
             "cmake-build-release",
-            // Test / benchmark / example / binary-output dirs
+            // Test / benchmark / example dirs
             "benches",
             "examples",
             "fixtures",
             "cases",
-            "bin",
             // IDE state
             ".idea",
             ".vscode-test",
@@ -792,6 +791,14 @@ mod tests {
             !config.exclude_patterns.is_empty(),
             "default IndexConfig must populate exclude_patterns"
         );
+    }
+
+    #[test]
+    fn default_filter_keeps_bin_sources_but_skips_binaries() {
+        let root = tempfile::tempdir().unwrap();
+        let filter = WorkspaceFilter::new(&[root.path().to_path_buf()], &IndexConfig::default());
+        assert!(filter.admits(&root.path().join("bin/cli.dart")));
+        assert!(!filter.admits(&root.path().join("bin/cli.exe")));
     }
 
     fn filter_config(exclude_dirs: &[&str], max_depth: u32) -> IndexConfig {

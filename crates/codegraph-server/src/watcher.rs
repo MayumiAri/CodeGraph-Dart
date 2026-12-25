@@ -377,6 +377,8 @@ impl GraphUpdater {
     pub fn resolve_cross_file_imports(graph: &mut CodeGraph) {
         use codegraph::{Direction, EdgeType, NodeType, PropertyMap};
 
+        codegraph_dart::resolve_file_imports(graph);
+
         // Collect all file nodes and their import edges
         let file_nodes: Vec<_> = graph
             .query()
@@ -394,6 +396,8 @@ impl GraphUpdater {
         // means that declaration and no other.
         let mut qualified_map: std::collections::HashMap<String, codegraph::NodeId> =
             std::collections::HashMap::new();
+        let mut java_static_names = std::collections::HashSet::new();
+        let mut overloaded_java_statics = std::collections::HashSet::new();
         // Bare names shared by several functions, at least one of them a method.
         // Methods of different classes are different symbols, so a call by the
         // bare name alone cannot say which one it reaches.
@@ -405,6 +409,11 @@ impl GraphUpdater {
             for func_id in functions {
                 if let Ok(node) = graph.get_node(func_id) {
                     if let Some(qualified) = node.properties.get_string("qualified_name") {
+                        if node.properties.get_bool("java_static_call_target") == Some(true)
+                            && !java_static_names.insert(qualified.to_string())
+                        {
+                            overloaded_java_statics.insert(qualified.to_string());
+                        }
                         let keep = qualified_map.get(qualified).is_none_or(|&existing| {
                             symbol_weight(graph, func_id) > symbol_weight(graph, existing)
                         });
@@ -469,6 +478,9 @@ impl GraphUpdater {
             .map(|(name, _)| name)
             .collect();
         let resolve_callee = |callee: &str| -> Option<codegraph::NodeId> {
+            if overloaded_java_statics.contains(callee) {
+                return None;
+            }
             if let Some(&id) = qualified_map.get(callee) {
                 return Some(id);
             }
@@ -929,6 +941,42 @@ mod tests {
         let result = GraphUpdater::update_files(&graph, &parsers, &files2).await;
 
         assert!(result.all_succeeded());
+    }
+
+    #[test]
+    fn resolves_java_static_call_to_the_declared_class() {
+        use codegraph::{Direction, EdgeType};
+        use codegraph_parser_api::CodeParser;
+
+        let mut graph = CodeGraph::in_memory().unwrap();
+        let parser = codegraph_java::JavaParser::new();
+        let other = parser
+            .parse_source(
+                "package other; class Motion { static void advance() {} }",
+                Path::new("other/Motion.java"),
+                &mut graph,
+            )
+            .unwrap();
+        let found = parser
+            .parse_source(
+                "package sim; class Motion { static void advance() {} }",
+                Path::new("sim/Motion.java"),
+                &mut graph,
+            )
+            .unwrap();
+        let caller = parser
+            .parse_source(
+                "package sim; class World { void step() { Motion.advance(); } }",
+                Path::new("sim/World.java"),
+                &mut graph,
+            )
+            .unwrap();
+        GraphUpdater::resolve_cross_file_imports(&mut graph);
+        let callees = graph
+            .get_neighbors_by_edge_type(caller.functions[0], Direction::Outgoing, EdgeType::Calls)
+            .unwrap();
+        assert_eq!(callees, [found.functions[0]]);
+        assert!(!callees.contains(&other.functions[0]));
     }
 
     #[tokio::test]

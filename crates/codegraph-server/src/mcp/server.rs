@@ -4835,7 +4835,8 @@ impl McpServer {
         let path = url.to_file_path().ok()?;
         let path_str = path.to_string_lossy().to_string();
         let graph = self.backend.graph.read().await;
-        crate::domain::node_resolution::find_nearest_node(&graph, &path_str, line)
+        // MCP takes zero-based lines; graph locations are one-based.
+        crate::domain::node_resolution::find_nearest_node(&graph, &path_str, line.saturating_add(1))
     }
 
     /// Build a memory node from parameters

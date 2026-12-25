@@ -6,7 +6,26 @@
 
 CodeGraph builds a semantic graph of your codebase — functions, classes, imports, call chains — and exposes it through **42 MCP tools**, a **VS Code extension**, a **JetBrains IDE plugin**, and a **persistent memory layer**. Parses **38 languages** via tree-sitter. AI agents get structured code understanding instead of grepping through files.
 
+## Windows fork
+
+This fork publishes the **Windows x64** CodeGraph server. The fork focuses on Windows builds and Dart indexing, including CLI entry points under `bin/`, file imports, and call graphs. See the [fork's Releases page](https://github.com/MayumiAri/CodeGraph/releases) for available builds and their verification notes.
+
 ## Quick Start
+
+### Windows x64 and Codex
+
+Download `codegraph-server-win32-x64.exe` and its matching `onnxruntime.dll` from the same fork release. Keep both files in one directory. Verify the files against their published `.sha256` checksums.
+
+```powershell
+$server = 'D:\tools\codegraph-server-win32-x64.exe'
+& $server --info
+codex mcp add codegraph -- $server --mcp --graph-only --workspace 'D:\path\to\project'
+codex mcp get codegraph
+```
+
+Replace the example paths with your executable and project root, then start a new Codex session. For an existing `codegraph` registration, update its command and arguments to point to the fork executable. `--graph-only` enables symbol and relationship queries without loading an embedding model. After updating an existing installation, run `codegraph_reindex_workspace` with `force: true` to rebuild older parser output.
+
+For Dart, run `dart pub get` or `flutter pub get` in the project to generate `.dart_tool/package_config.json` for resolving `package:` imports. Use `codegraph_symbol_search` with `compact: true` and a small `limit` to find a symbol, then use its `nodeId` to query callers or callees.
 
 ### MCP Server (Claude Code, Cursor, any MCP client)
 
@@ -431,7 +450,9 @@ A single Rust binary serves both MCP and LSP protocols.
 
 ## Supported platforms
 
-The engine is a native binary, downloaded for your platform on first run.
+**Fork release target:** Windows x64 (`x86_64-pc-windows-msvc`). For the fork build, use the executable from this repository's Releases page. The upstream editor downloaders use upstream release assets by default.
+
+The following table covers upstream builds.
 
 | Platform | Architectures |
 |---|---|
@@ -466,6 +487,15 @@ upgrading the distribution.
 ---
 
 ## Building from Source
+
+Build the fork's Windows x64 server from a checkout of this repository:
+
+```powershell
+cargo build --release --locked -p codegraph-server --target x86_64-pc-windows-msvc
+& '.\target\x86_64-pc-windows-msvc\release\codegraph-server.exe' --info
+```
+
+The build uses the Rust version pinned in `rust-toolchain.toml` and the x64 MSVC C++ build tools with a Windows SDK. See the [Windows release template](docs/windows-release-template.md) for packaging and verification. The following commands cover the upstream server and VS Code extension build.
 
 ```bash
 git clone https://github.com/codegraph-ai/codegraph

@@ -240,14 +240,7 @@ impl<'a> DartVisitor<'a> {
 
         self.functions.push(func);
 
-        let previous_function = self.current_function.take();
-        self.current_function = Some(name);
-
-        if let Some(body) = body_node {
-            self.visit_body_for_calls(body);
-        }
-
-        self.current_function = previous_function;
+        self.visit_member_calls(&name, body_node);
     }
 
     fn visit_getter(&mut self, method_sig_node: Node, getter_node: Node, name: &str) {
@@ -301,6 +294,18 @@ impl<'a> DartVisitor<'a> {
         };
 
         self.functions.push(func);
+        self.visit_member_calls(name, body_node);
+    }
+
+    fn visit_member_calls(&mut self, name: &str, body: Option<Node>) {
+        let Some(body) = body else { return };
+        let caller = match &self.current_class {
+            Some(class) => format!("{class}#{name}"),
+            None => name.to_string(),
+        };
+        let previous_function = self.current_function.replace(caller);
+        self.visit_body_for_calls(body);
+        self.current_function = previous_function;
     }
 
     fn visit_class(&mut self, node: Node) {
@@ -531,32 +536,84 @@ impl<'a> DartVisitor<'a> {
 
     fn visit_body_for_calls(&mut self, node: Node) {
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            if child.kind() == "identifier" || child.kind() == "selector" {
-                if let Some(ref caller) = self.current_function.clone() {
-                    // Check if this identifier is being called (next sibling is arguments)
-                    if let Some(next) = child.next_sibling() {
-                        if next.kind() == "selector_suffix"
-                            || next.kind() == "argument_part"
-                            || next.kind() == "arguments"
-                        {
-                            let callee = self.node_text(child);
-                            if !callee.is_empty() {
-                                self.calls.push(CallRelation {
-                                    caller: caller.clone(),
-                                    callee,
-                                    call_site_line: child.start_position().row + 1,
-                                    is_direct: true,
-                                    struct_type: None,
-                                    field_name: None,
-                                });
-                            }
-                        }
-                    }
+        for child in node.named_children(&mut cursor) {
+            if Self::is_argument_selector(child) {
+                if let (Some(caller), Some((callee, site))) =
+                    (&self.current_function, self.call_target(child))
+                {
+                    self.calls.push(CallRelation::new(
+                        caller.clone(),
+                        callee,
+                        site.start_position().row + 1,
+                    ));
                 }
             }
             self.visit_body_for_calls(child);
         }
+    }
+
+    fn is_argument_selector(node: Node) -> bool {
+        node.kind() == "selector" && find_child_by_kind(node, "argument_part").is_some()
+    }
+
+    fn call_target<'tree>(&self, arguments: Node<'tree>) -> Option<(String, Node<'tree>)> {
+        let target = arguments.prev_named_sibling()?;
+        if target.kind() == "identifier" {
+            return Some((self.node_text(target), target));
+        }
+
+        let member = find_child_by_kind(target, "unconditional_assignable_selector")
+            .or_else(|| find_child_by_kind(target, "conditional_assignable_selector"))?;
+        let method = find_child_by_kind(member, "identifier")?;
+        let receiver = target
+            .prev_sibling()
+            .filter(|node| node.kind() == "this")
+            .or_else(|| target.prev_named_sibling())?;
+        let class = match receiver.kind() {
+            "this" => self.current_class.clone(),
+            "identifier" => self.local_receiver_type(receiver),
+            _ => None,
+        }?;
+        Some((format!("{class}#{}", self.node_text(method)), method))
+    }
+
+    fn local_receiver_type(&self, receiver: Node) -> Option<String> {
+        let name = self.node_text(receiver);
+        let mut statement = receiver;
+        while let Some(parent) = statement.parent() {
+            if parent.kind() == "function_body" {
+                break;
+            }
+            if parent.kind() == "block" {
+                let mut previous = statement.prev_named_sibling();
+                while let Some(sibling) = previous {
+                    if let Some(definition) =
+                        find_child_by_kind(sibling, "initialized_variable_definition")
+                    {
+                        if definition
+                            .child_by_field_name("name")
+                            .is_some_and(|binding| self.node_text(binding) == name)
+                        {
+                            if let Some(explicit) =
+                                find_child_by_kind(definition, "type_identifier")
+                            {
+                                return Some(self.node_text(explicit));
+                            }
+                            let initializer = definition.child_by_field_name("value")?;
+                            let arguments = initializer.next_named_sibling()?;
+                            // A simple unqualified constructor invocation, such as Cell(1).
+                            return (initializer.kind() == "identifier"
+                                && Self::is_argument_selector(arguments)
+                                && arguments.next_named_sibling().is_none())
+                            .then(|| self.node_text(initializer));
+                        }
+                    }
+                    previous = sibling.prev_named_sibling();
+                }
+            }
+            statement = parent;
+        }
+        None
     }
 
     fn extract_function_name(&self, node: Node) -> String {
