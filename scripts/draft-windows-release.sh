@@ -41,7 +41,8 @@ for arch in x64 arm64; do
   (
     cd "$stage/$arch"
     for file in "$binary" onnxruntime.dll; do
-      hash=$(awk -v file="$file" '$2 == file { print $1 }' "$file.sha256")
+      # Windows writes CRLF manifests, which leaves a carriage return on $2 on Linux.
+      hash=$(awk -v file="$file" '{ sub(/\r$/, "") } $2 == file { print $1 }' "$file.sha256")
       if [[ ! $hash =~ ^[0-9a-f]{64}$ ]]; then
         echo "Invalid checksum for $file in $name" >&2
         exit 1
