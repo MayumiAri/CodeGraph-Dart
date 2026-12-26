@@ -1,0 +1,27 @@
+name: Draft Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run ID of a successful Windows builds workflow
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Verify build artifacts and create a prerelease draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODEGRAPH_SOURCE_RUN: ${{ inputs.run_id }}
+        run: bash scripts/draft-windows-release.sh "$CODEGRAPH_SOURCE_RUN"

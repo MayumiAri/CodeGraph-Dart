@@ -2,6 +2,8 @@
 
 Windows server builds for `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`.
 
+To create a draft using existing CI artifacts, run **Draft Windows release** in GitHub Actions with the successful **Windows builds** run ID. The workflow checks the source revision and checksums, then attaches the x64 files and ARM64 ZIP to a prerelease draft.
+
 - Fork revision: `<full Git commit SHA>`
 - Upstream base: `<upstream tag or commit>`
 - Windows and toolchain tested: `<Windows version and rustc version>`

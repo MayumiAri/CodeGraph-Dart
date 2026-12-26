@@ -138,7 +138,7 @@
                 "category": "CodeGraph"
             },
             {
-                "command": "codegraph.indexDirectory",
+                "command": "codegraph.pickIndexDirectories",
                 "title": "Index Directory",
                 "category": "CodeGraph"
             },

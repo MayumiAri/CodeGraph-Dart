@@ -513,6 +513,8 @@ Run **Windows builds** from the repository's Actions tab, or push a fork version
 
 The Cargo workspace version is the engine version printed by `--version`. Fork tags use `vX.Y.Z-win.N` and the workflow checks that the client engine pins match. Editor and npm package versions are tracked independently. See the [release template](docs/windows-release-template.md) for turning a verified build artifact into a release.
 
+After both architectures succeed, run **Draft Windows release** with the build run ID. GitHub Actions attaches the verified assets to a prerelease draft for review.
+
 ---
 
 ## Support the project

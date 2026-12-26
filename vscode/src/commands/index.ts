@@ -302,8 +302,9 @@ export function registerCommands(
             );
     });
 
-    // Index Directory - pick folders to index on demand
-    safeRegisterCommand('codegraph.indexDirectory', async () => {
+    // The server advertises codegraph.indexDirectory as an LSP command.
+    // Use a separate ID so the palette runs the picker rather than the LSP proxy.
+    safeRegisterCommand('codegraph.pickIndexDirectories', async () => {
             const uris = await vscode.window.showOpenDialog({
                 canSelectFolders: true,
                 canSelectFiles: false,
@@ -319,24 +320,34 @@ export function registerCommands(
             const paths = uris.map(uri => uri.fsPath);
 
             try {
-                await vscode.window.withProgress(
+                const fileCount = await vscode.window.withProgress(
                     {
                         location: vscode.ProgressLocation.Notification,
                         title: `CodeGraph: Indexing ${paths.length} director${paths.length === 1 ? 'y' : 'ies'}...`,
                         cancellable: false,
                     },
                     async () => {
-                        await client.sendRequest('workspace/executeCommand', {
-                            command: 'codegraph.indexDirectory',
-                            arguments: [{ paths }]
-                        });
+                        let total = 0;
+                        for (const path of paths) {
+                            const result = await client.sendRequest<{ status: string; message?: string; files_indexed: number }>(
+                                'workspace/executeCommand',
+                                { command: 'codegraph.indexDirectory', arguments: [{ path }] },
+                            );
+                            if (result.status !== 'success') {
+                                throw new Error(result.message ?? `Could not index ${path}`);
+                            }
+                            total += result.files_indexed;
+                        }
+                        return total;
                     }
                 );
                 // Indexing specific directories means the graph now has
                 // content - clear the "not indexed" empty state.
-                void vscode.commands.executeCommand('setContext', 'codegraph.indexed', true);
+                if (fileCount > 0) {
+                    void vscode.commands.executeCommand('setContext', 'codegraph.indexed', true);
+                }
                 vscode.window.showInformationMessage(
-                    `CodeGraph: Indexed ${paths.length} director${paths.length === 1 ? 'y' : 'ies'} successfully`
+                    `CodeGraph: Indexed ${fileCount.toLocaleString()} file${fileCount === 1 ? '' : 's'} in ${paths.length} director${paths.length === 1 ? 'y' : 'ies'}`
                 );
             } catch (error) {
                 vscode.window.showErrorMessage(`CodeGraph: Failed to index directories: ${error}`);
