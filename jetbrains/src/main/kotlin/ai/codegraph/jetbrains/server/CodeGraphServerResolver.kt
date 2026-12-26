@@ -174,8 +174,18 @@ object CodeGraphServerResolver {
             val difference = (left.getOrNull(i) ?: 0).compareTo(right.getOrNull(i) ?: 0)
             if (difference != 0) return difference
         }
+        val leftWindows = windowsBuild(a)
+        val rightWindows = windowsBuild(b)
+        if (leftWindows != null && rightWindows != null) return leftWindows.compareTo(rightWindows)
+        if (leftWindows != null && '-' !in b) return -1
+        if (rightWindows != null && '-' !in a) return 1
         return 0
     }
+
+    private fun windowsBuild(version: String): Int? =
+        version.trim().substringAfter("-win.", "")
+            .takeIf { it.isNotEmpty() && it.all { ch -> ch in '0'..'9' } }
+            ?.toIntOrNull()
 
     /** Numeric release components, ignoring any prerelease suffix. */
     private fun versionParts(version: String): List<Int>? =
@@ -309,7 +319,7 @@ object CodeGraphServerResolver {
      * held equal to Cargo.toml by `scripts/publish-release-assets.sh`, which
      * refuses to publish while they disagree.
      */
-    const val ENGINE_VERSION = "0.21.2"
+    const val ENGINE_VERSION = "0.21.3-win.1"
 
     private val ARM64_ARCHES = setOf("aarch64", "arm64")
     private val X64_ARCHES = setOf("x86_64", "amd64", "x64")

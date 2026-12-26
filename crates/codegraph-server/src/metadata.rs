@@ -9,8 +9,8 @@ pub const AUTHOR: &str = "Andrey Vasilevsky <anvanster@gmail.com>";
 /// SPDX license identifier.
 pub const LICENSE: &str = "Apache-2.0";
 
-/// Source repository URL.
-pub const REPOSITORY: &str = "https://github.com/codegraph-ai/CodeGraph";
+/// Source repository URL from Cargo.toml.
+pub const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// Package version from Cargo.toml.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

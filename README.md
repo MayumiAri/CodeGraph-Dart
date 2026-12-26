@@ -8,13 +8,13 @@ CodeGraph builds a semantic graph of your codebase — functions, classes, impor
 
 ## Windows fork
 
-This fork publishes the **Windows x64** CodeGraph server. The fork focuses on Windows builds and Dart indexing, including CLI entry points under `bin/`, file imports, and call graphs. See the [fork's Releases page](https://github.com/MayumiAri/CodeGraph/releases) for available builds and their verification notes.
+This fork builds the CodeGraph server for **Windows x64 and ARM64**. The fork focuses on Windows builds and Dart indexing, including CLI entry points under `bin/`, file imports, and call graphs. See the [fork's Releases page](https://github.com/MayumiAri/CodeGraph-Dart/releases) for downloads and the [changelog](CHANGELOG.md) for changes and upgrade notes.
 
 ## Quick Start
 
-### Windows x64 and Codex
+### Windows and Codex
 
-Download `codegraph-server-win32-x64.exe` and its matching `onnxruntime.dll` from the same fork release. Keep both files in one directory. Verify the files against their published `.sha256` checksums.
+Choose the package for your architecture. Windows x64 uses `codegraph-server-win32-x64.exe` and native Windows ARM64 uses `codegraph-server-win32-arm64.exe`. Keep the executable and its package's `onnxruntime.dll` in one directory. Verify the files against their published `.sha256` checksums. Keep the two packages in separate directories because their DLLs have the same name.
 
 ```powershell
 $server = 'D:\tools\codegraph-server-win32-x64.exe'
@@ -23,7 +23,7 @@ codex mcp add codegraph -- $server --mcp --graph-only --workspace 'D:\path\to\pr
 codex mcp get codegraph
 ```
 
-Replace the example paths with your executable and project root, then start a new Codex session. For an existing `codegraph` registration, update its command and arguments to point to the fork executable. `--graph-only` enables symbol and relationship queries without loading an embedding model. After updating an existing installation, run `codegraph_reindex_workspace` with `force: true` to rebuild older parser output.
+Replace the example paths with your executable and project root, then start a new Codex session. For an existing `codegraph` registration, update its command and arguments to point to the fork executable. On ARM64, use the explicit executable path to select the native build. `--graph-only` enables symbol and relationship queries without loading an embedding model. After updating an existing installation, run `codegraph_reindex_workspace` with `force: true` to rebuild older parser output.
 
 For Dart, run `dart pub get` or `flutter pub get` in the project to generate `.dart_tool/package_config.json` for resolving `package:` imports. Use `codegraph_symbol_search` with `compact: true` and a small `limit` to find a symbol, then use its `nodeId` to query callers or callees.
 
@@ -450,7 +450,7 @@ A single Rust binary serves both MCP and LSP protocols.
 
 ## Supported platforms
 
-**Fork release target:** Windows x64 (`x86_64-pc-windows-msvc`). For the fork build, use the executable from this repository's Releases page. The upstream editor downloaders use upstream release assets by default.
+**Fork build targets:** Windows x64 (`x86_64-pc-windows-msvc`) and Windows ARM64 (`aarch64-pc-windows-msvc`). Managed downloads currently select the x64 executable on Windows. Use the explicit executable path above for the native ARM64 package.
 
 The following table covers upstream builds.
 
@@ -488,18 +488,18 @@ upgrading the distribution.
 
 ## Building from Source
 
-Build the fork's Windows x64 server from a checkout of this repository:
+Build the fork's Windows x64 server from a checkout of this repository. For ARM64, install the corresponding Rust target and MSVC ARM64 build tools, then substitute `aarch64-pc-windows-msvc` in both paths.
 
 ```powershell
 cargo build --release --locked -p codegraph-server --target x86_64-pc-windows-msvc
 & '.\target\x86_64-pc-windows-msvc\release\codegraph-server.exe' --info
 ```
 
-The build uses the Rust version pinned in `rust-toolchain.toml` and the x64 MSVC C++ build tools with a Windows SDK. See the [Windows release template](docs/windows-release-template.md) for packaging and verification. The following commands cover the upstream server and VS Code extension build.
+The build uses the Rust version pinned in `rust-toolchain.toml`, the MSVC C++ build tools for the target architecture, and a Windows SDK. See the [Windows release template](docs/windows-release-template.md) for packaging and verification. The following commands cover the upstream server and VS Code extension build.
 
 ```bash
-git clone https://github.com/codegraph-ai/codegraph
-cd codegraph
+git clone https://github.com/MayumiAri/CodeGraph-Dart
+cd CodeGraph-Dart
 cargo build --release -p codegraph-server    # Rust server
 cd vscode && npm install && npm run esbuild  # VS Code extension
 npx @vscode/vsce package                     # VSIX
@@ -507,12 +507,23 @@ npx @vscode/vsce package                     # VSIX
 
 Requires rustup (it installs the Rust version pinned in `rust-toolchain.toml`), Node.js 18+, VS Code 1.90+.
 
+### Windows build artifacts in GitHub Actions
+
+Run **Windows builds** from the repository's Actions tab, or push a fork version tag such as `v0.21.3-win.1` after setting the matching workspace version. Each architecture runs Dart and Java tests and verifies that its own executable can index a Dart fixture over MCP. Download the x64 or ARM64 artifact from the completed run. Each includes an executable, the matching ONNX Runtime DLL, SHA-256 files, and license notices.
+
+The Cargo workspace version is the engine version printed by `--version`. Fork tags use `vX.Y.Z-win.N` and the workflow checks that the client engine pins match. Editor and npm package versions are tracked independently. See the [release template](docs/windows-release-template.md) for turning a verified build artifact into a release.
+
 ---
 
 ## Support the project
 
 CodeGraph is free, open-source, and maintained by a solo developer.
 If it saves you time, consider [sponsoring on GitHub](https://github.com/sponsors/anvanster) — it helps keep the project alive and growing.
+
+## Fork contributors
+
+- [MayumiAri](https://github.com/MayumiAri) maintains the Windows fork and restored Dart to the default build.
+- [OpenAI Codex](https://github.com/openai/codex) contributed to Dart graph fixes, regression checks, and Windows build automation.
 
 ---
 

@@ -1,10 +1,11 @@
-# CodeGraph `<tag>` for Windows x64
+# CodeGraph `<tag>` for Windows
 
-Windows x64 server build for the `x86_64-pc-windows-msvc` target.
+Windows server builds for `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`.
 
 - Fork revision: `<full Git commit SHA>`
 - Upstream base: `<upstream tag or commit>`
 - Windows and toolchain tested: `<Windows version and rustc version>`
+- ONNX Runtime: `<version used for this build>`
 
 ## Changes
 
@@ -16,11 +17,13 @@ Windows x64 server build for the `x86_64-pc-windows-msvc` target.
 | Asset | Purpose |
 | --- | --- |
 | `codegraph-server-win32-x64.exe` | CodeGraph MCP and LSP server |
-| `onnxruntime.dll` | Matching Windows runtime for embeddings |
+| `codegraph-<version>-windows-arm64.zip` | Native ARM64 executable, matching runtime, checksums and notices |
+| `onnxruntime.dll` | x64 runtime for the standalone x64 download |
 | `codegraph-server-win32-x64.exe.sha256` | Server checksum |
 | `onnxruntime.dll.sha256` | Runtime checksum |
+| `LICENSE-CodeGraph.txt`, `NOTICE-CodeGraph.txt`, `LICENSE-onnxruntime.txt`, `ThirdPartyNotices-onnxruntime.txt` | License and attribution notices |
 
-Keep the executable and DLL in the same directory. Run `Get-FileHash -Algorithm SHA256` on each file and compare the result with its published checksum.
+Keep each executable next to the DLL from its own package. Extract the ARM64 archive to a separate directory from the x64 installation. Run `Get-FileHash -Algorithm SHA256` on each file and compare it with the matching checksum.
 
 ## Upgrade
 
@@ -39,16 +42,18 @@ Close clients using the old server, put the files from this release in the insta
 <!--
 Maintainer notes. Remove this comment when filling out a release.
 
-1. Build from a clean Windows x64 checkout of the release commit.
+1. Set the workspace version in Cargo.toml and refresh the matching entries in Cargo.lock.
+   Set the ENGINE_VERSION pins in mcp-package/bin/fetch-engine.js and the JetBrains
+   CodeGraphServerResolver.kt to that version. Prepare the CHANGELOG.md entry.
+   The tag is v followed by the workspace version, for example v0.21.3-win.1.
+2. Run Windows builds in GitHub Actions for the release commit, or push the matching tag.
+   Download the artifact for each successful architecture. For a local x64 build, use:
    cargo build --release --locked -p codegraph-server --target x86_64-pc-windows-msvc
-2. Copy target/x86_64-pc-windows-msvc/release/codegraph-server.exe to the staging directory
-   under the name codegraph-server-win32-x64.exe. Stage the matching onnxruntime.dll beside it.
-3. From the staging directory, create the checksum files in PowerShell:
-   foreach ($asset in @('codegraph-server-win32-x64.exe', 'onnxruntime.dll')) {
-       $sha256 = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
-       "$sha256  $asset" | Set-Content -LiteralPath "$asset.sha256" -Encoding ascii
-   }
-4. Run the staged server with --info. Verify MCP startup and run the declared smoke checks.
-   scripts/verify-dart-callgraph.ps1 can build and run the Dart and Java workspace checks.
-5. Attach the executable, DLL, and both checksums to the fork release for that commit.
+   ./scripts/package-windows.ps1 -ServerPath ./target/x86_64-pc-windows-msvc/release/codegraph-server.exe -OutputDirectory ./dist/windows-x64
+   For a local ARM64 build, substitute aarch64-pc-windows-msvc and pass -Architecture arm64.
+3. Run each staged executable with --info and match the revision to the release commit.
+   The workflow verifies the DLL loads and graph-only MCP startup and indexing on each runner.
+   Record any further verification, including embeddings, from the checks actually run.
+4. Attach the x64 files for managed downloads and the ARM64 ZIP for manual installation.
+   Keep the ARM64 DLL in its archive so it cannot replace the x64 release asset of the same name.
 -->

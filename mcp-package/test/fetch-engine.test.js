@@ -240,6 +240,9 @@ async function run() {
   check(compareVersions("0.20.0", "0.20.0") === 0, "a version equals itself");
   check(compareVersions("0.20", "0.20.0") === 0, "missing components read as zero");
   check(compareVersions("0.20.0-beta.1", "0.20.0") === 0, "a prerelease compares by its core");
+  check(compareVersions("0.21.3-win.1", "0.21.3-win.2") === -1, "later Windows builds order by build number");
+  check(compareVersions("0.21.3-win.10", "0.21.3-win.2") === 1, "Windows build numbers compare numerically");
+  check(compareVersions("0.21.3-win.1", "0.21.3") === -1, "a Windows prerelease precedes the stable core version");
   check(compareVersions("nightly", "0.20.0") === null, "an unparseable version has no order");
 
   // --- a missing release fails loudly ----------------------------------

@@ -60,10 +60,10 @@ members = [
 ]
 
 [workspace.package]
-version = "0.21.2"
+version = "0.21.3-win.1"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/codegraph-ai/codegraph"
+repository = "https://github.com/MayumiAri/CodeGraph-Dart"
 authors = ["Andrey Vasilevsky <anvanster@gmail.com>"]
 
 [workspace.dependencies]

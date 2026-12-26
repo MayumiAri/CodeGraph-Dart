@@ -1,7 +1,8 @@
 param(
     [string]$FlutterProject,
     [string]$DartWorkspace,
-    [string]$JavaWorkspace
+    [string]$JavaWorkspace,
+    [string]$ServerPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,9 +15,11 @@ if ($DartWorkspace) {
 if ($JavaWorkspace) {
     $JavaWorkspace = (Resolve-Path -LiteralPath $JavaWorkspace).Path
 }
+if ($ServerPath) {
+    $ServerPath = (Resolve-Path -LiteralPath $ServerPath).Path
+}
 
 function Invoke-CodeGraphTool([string[]]$Workspaces, [string]$Name, [hashtable]$ToolArguments) {
-    $workspaceArguments = foreach ($workspace in $Workspaces) { '-w'; $workspace }
     $messages = @(
         @{ jsonrpc = '2.0'; id = 1; method = 'initialize'; params = @{
             protocolVersion = '2024-11-05'; capabilities = @{}; clientInfo = @{
@@ -28,13 +31,21 @@ function Invoke-CodeGraphTool([string[]]$Workspaces, [string]$Name, [hashtable]$
             name = $Name; arguments = $ToolArguments
         } }
     )
-    $response = $messages | ForEach-Object { $_ | ConvertTo-Json -Depth 8 -Compress } |
-        & '.\target\release\codegraph-server.exe' --mcp --graph-only @workspaceArguments |
-        ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.id -eq 2 }
-    if ($LASTEXITCODE -ne 0 -or -not $response.result.content -or $response.result.isError) {
-        throw "CodeGraph query $Name did not complete."
+    # CodeGraph keys the persisted graph by the first workspace. Use a fresh key
+    # so the smoke check exercises this executable's indexer and leaves user caches alone.
+    $scratch = New-Item -ItemType Directory -Path (Join-Path ([System.IO.Path]::GetTempPath()) "codegraph-smoke-$([Guid]::NewGuid())")
+    try {
+        $workspaceArguments = foreach ($workspace in $Workspaces) { '-w'; $workspace }
+        $response = $messages | ForEach-Object { $_ | ConvertTo-Json -Depth 8 -Compress } |
+            & $ServerPath --mcp --graph-only -w $scratch.FullName @workspaceArguments |
+            ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.id -eq 2 }
+        if ($LASTEXITCODE -ne 0 -or -not $response.result.content -or $response.result.isError) {
+            throw "CodeGraph query $Name did not complete."
+        }
+        $response.result.content[0].text | ConvertFrom-Json
+    } finally {
+        Remove-Item -LiteralPath $scratch.FullName
     }
-    $response.result.content[0].text | ConvertFrom-Json
 }
 
 function Assert-ImportEdge([string[]]$Workspaces, [string]$From, [string]$To) {
@@ -52,15 +63,30 @@ function Assert-ImportEdge([string[]]$Workspaces, [string]$From, [string]$To) {
 
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
-    cargo test --release -p codegraph-dart --test integration_tests
-    if ($LASTEXITCODE -ne 0) {
-        throw "Dart integration tests failed with exit code $LASTEXITCODE."
+    if (-not $ServerPath) {
+        cargo test --release --locked -p codegraph-dart --test integration_tests
+        if ($LASTEXITCODE -ne 0) {
+            throw "Dart integration tests failed with exit code $LASTEXITCODE."
+        }
+
+        cargo build --release --locked -p codegraph-server
+        if ($LASTEXITCODE -ne 0) {
+            throw "CodeGraph server build failed with exit code $LASTEXITCODE."
+        }
+        $ServerPath = (Resolve-Path '.\target\release\codegraph-server.exe').Path
     }
 
-    cargo build --release -p codegraph-server
-    if ($LASTEXITCODE -ne 0) {
-        throw "CodeGraph server build failed with exit code $LASTEXITCODE."
+    $fixture = (Resolve-Path 'crates/codegraph-dart/tests/fixtures').Path
+    $result = Invoke-CodeGraphTool @($fixture) 'codegraph_symbol_search' @{
+        query = 'UserService'; symbolType = 'class'; compact = $true; limit = 4
     }
+    $userService = $result.results | Where-Object {
+        $_.symbol.name -eq 'UserService' -and $_.symbol.location.file -eq (Join-Path $fixture 'sample_app.dart')
+    }
+    if (-not $userService) {
+        throw 'The MCP smoke test did not find UserService in the Dart fixture.'
+    }
+    Write-Output 'Verified MCP startup, Dart indexing, and symbol search.'
 
     if ($FlutterProject) {
         $library = Join-Path $FlutterProject 'lib'

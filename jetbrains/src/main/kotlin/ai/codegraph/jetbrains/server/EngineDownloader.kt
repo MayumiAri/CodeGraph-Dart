@@ -182,7 +182,7 @@ class EngineDownloader(
          * load-bearing on a case-sensitive redirect.
          */
         const val DEFAULT_RELEASE_BASE_URL =
-            "https://github.com/codegraph-ai/CodeGraph/releases/download"
+            "https://github.com/MayumiAri/CodeGraph-Dart/releases/download"
 
         const val WINDOWS_SIDECAR = "onnxruntime.dll"
 

@@ -30,7 +30,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # staging location without editing this script.
 VSCODE_BIN="${CODEGRAPH_BIN_DIR:-$REPO_ROOT/vscode/bin}"
 STAGE_DIR="$REPO_ROOT/target/release-assets"
-REPO="codegraph-ai/CodeGraph"
+REPO="MayumiAri/CodeGraph-Dart"
 
 # The engine's own version is the one that matters here - these are engine
 # binaries, and every client asks for them by the engine version it pins.
@@ -42,6 +42,12 @@ if [ -z "$VERSION" ]; then
   exit 1
 fi
 TAG="v${VERSION}"
+case "$VERSION" in
+  *-win.*)
+    echo "Use the Windows x64 build workflow or scripts/package-windows.ps1 for $TAG." >&2
+    exit 1
+    ;;
+esac
 
 # Read the platform list from bin/fetch-engine.js instead of repeating it. That
 # module is what every client resolves against, so a copy here can publish a set

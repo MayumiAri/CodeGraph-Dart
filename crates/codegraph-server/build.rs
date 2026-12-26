@@ -32,13 +32,8 @@ fn main() {
     let rustc_version = run_cmd("rustc", &["--version"]);
 
     // Cross-platform timestamp (macOS date doesn't support --utc)
-    let build_timestamp = Command::new("date")
-        .args(["-u", "+%Y-%m-%dT%H:%M:%SZ"])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_else(|| "unknown".to_string());
+    let build_timestamp = env::var("CODEGRAPH_BUILD_TIMESTAMP")
+        .unwrap_or_else(|_| run_cmd("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"]));
 
     let contents = format!(
         r#"/// The full git commit hash at build time.
@@ -57,9 +52,18 @@ pub const BUILD_TIMESTAMP: &str = "{build_timestamp}";
 
     fs::write(&dest_path, contents).unwrap();
 
-    // Re-run if git HEAD changes (new commit)
-    println!("cargo:rerun-if-changed=../.git/HEAD");
-    println!("cargo:rerun-if-changed=../.git/refs/");
+    // Resolve Git paths from this crate, including when it lives in a worktree.
+    println!("cargo:rerun-if-env-changed=CODEGRAPH_BUILD_TIMESTAMP");
+    let head_ref = run_cmd("git", &["symbolic-ref", "-q", "HEAD"]);
+    for name in ["HEAD", head_ref.as_str(), "packed-refs"] {
+        let path = run_cmd(
+            "git",
+            &["rev-parse", "--path-format=absolute", "--git-path", name],
+        );
+        if Path::new(&path).is_file() {
+            println!("cargo:rerun-if-changed={path}");
+        }
+    }
 }
 
 fn run_cmd(cmd: &str, args: &[&str]) -> String {

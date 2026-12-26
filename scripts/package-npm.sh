@@ -263,7 +263,7 @@ if [ "${#ENGINE_ASSETS[@]}" -lt 2 ]; then
   echo "ERROR: could not read the published asset list from bin/fetch-engine.js" >&2
   exit 1
 fi
-RELEASE_BASE="https://github.com/codegraph-ai/CodeGraph/releases/download/v${ENGINE_VERSION}"
+RELEASE_BASE="$(node -e "console.log(require('$PKG_DIR/bin/fetch-engine').RELEASE_BASE)")/v${ENGINE_VERSION}"
 
 echo ""
 echo "engine version:            $ENGINE_VERSION (fetched at install time)"

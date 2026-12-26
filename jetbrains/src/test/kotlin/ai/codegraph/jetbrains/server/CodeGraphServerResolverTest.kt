@@ -187,6 +187,9 @@ class CodeGraphServerResolverTest : BasePlatformTestCase() {
         assertFalse(CodeGraphServerResolver.isManagedEngineStale("0.20.0", "0.20.0"))
         assertFalse(CodeGraphServerResolver.isManagedEngineStale("0.21.0", "0.20.0"))
         assertFalse(CodeGraphServerResolver.isManagedEngineStale("0.20", "0.20.0"))
+        assertTrue(CodeGraphServerResolver.isManagedEngineStale("0.21.3-win.1", "0.21.3-win.2"))
+        assertFalse(CodeGraphServerResolver.isManagedEngineStale("0.21.3-win.10", "0.21.3-win.2"))
+        assertTrue(CodeGraphServerResolver.isManagedEngineStale("0.21.3-win.1", "0.21.3"))
 
         // Nothing to compare against is the one case worth replacing: an
         // unmarked install predates the marker, so its build is unknown.

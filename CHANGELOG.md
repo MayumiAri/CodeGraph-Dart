@@ -1,8 +1,34 @@
 # Changelog
 
 All notable changes to CodeGraph are documented here. Versions follow
-[Semantic Versioning](https://semver.org/). Releases from 0.18.1 on are tagged
-`vX.Y.Z`; earlier ones `vscode/vX.Y.Z`.
+[Semantic Versioning](https://semver.org/). Windows fork tags use
+`vX.Y.Z-win.N`, with `N` counting prerelease builds for that version.
+Upstream releases from 0.18.1 use `vX.Y.Z`. Earlier releases use `vscode/vX.Y.Z`.
+
+## [0.21.3-win.1] - Unreleased
+
+Windows x64 and ARM64 fork builds based on upstream 0.21.2.
+
+### Fixed
+
+- Restore Dart to the default parser set and index source files in CLI `bin/` directories.
+- Resolve Dart relative and `package:` imports to indexed files. Package resolution uses `.dart_tool/package_config.json`.
+- Capture more Dart call edges, including calls inside closures and getters, and link class methods and getters to their declaring types.
+- Use the documented zero-based line numbers for MCP location lookups and resolve Java cross-file static calls against their declaring classes.
+- Build the server with the pinned Rust toolchain on Windows x64 and track Git revision changes in `--info`.
+
+### Distribution
+
+- Build and smoke-test Windows x64 and ARM64 independently in GitHub Actions. Each artifact contains the native server, the matching ONNX Runtime DLL, and SHA-256 files.
+- After upgrading, start a new MCP session and force a workspace reindex to refresh parser output saved by earlier builds.
+
+## [0.21.2] - 2026-11-15
+
+Upstream base for the Windows fork.
+
+- Respect `maxFiles` and `exclude` in LSP mode.
+- Resolve PHP method calls against the receiver's class.
+- Cap engine CPU threads and harden VS Code engine downloads.
 
 ## [0.21.1] - 2026-10-10
 
@@ -208,5 +234,5 @@ Internal release — version alignment + crash recovery groundwork. Rolled into 
 
 ---
 
-*For the complete commit history, see the
-[GitHub repository](https://github.com/codegraph-ai/CodeGraph).*
+*See the [fork history](https://github.com/MayumiAri/CodeGraph-Dart) and the
+[upstream history](https://github.com/codegraph-ai/CodeGraph).*

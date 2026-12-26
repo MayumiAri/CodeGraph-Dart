@@ -57,7 +57,7 @@ function redirectTarget(from, location) {
   return target.href;
 }
 
-const RELEASE_BASE = "https://github.com/codegraph-ai/CodeGraph/releases/download";
+const RELEASE_BASE = "https://github.com/MayumiAri/CodeGraph-Dart/releases/download";
 
 /**
  * The engine release every client fetches, and the version a managed install is
@@ -72,10 +72,9 @@ const RELEASE_BASE = "https://github.com/codegraph-ai/CodeGraph/releases/downloa
  * shared `~/.codegraph/bin` marker against the same number instead of against
  * three separately drifting ones.
  *
- * Kept equal to the engine version by `scripts/publish-release-assets.sh`, which
- * refuses to publish while any channel's pin disagrees with Cargo.toml.
+ * Keep this pin in sync with Cargo.toml when preparing a Windows fork release.
  */
-const ENGINE_VERSION = "0.21.2";
+const ENGINE_VERSION = "0.21.3-win.1";
 
 /** Codes Windows and POSIX use for "something else has this file open". */
 const IN_USE_ERROR_CODES = new Set(["EPERM", "EACCES", "EBUSY", "ETXTBSY"]);
@@ -90,7 +89,7 @@ class EngineInUseError extends Error {
   constructor(asset, cause) {
     super(
       `${asset} could not be replaced because it is in use. ` +
-        `Stop the CodeGraph engine and try again.`
+      `Stop the CodeGraph engine and try again.`
     );
     this.name = "EngineInUseError";
     this.asset = asset;
@@ -185,6 +184,13 @@ function compareVersions(a, b) {
     const difference = (left[i] || 0) - (right[i] || 0);
     if (difference !== 0) return difference < 0 ? -1 : 1;
   }
+  const leftWindows = /-win\.(\d+)$/.exec(String(a).trim());
+  const rightWindows = /-win\.(\d+)$/.exec(String(b).trim());
+  if (leftWindows && rightWindows) {
+    return Math.sign(Number(leftWindows[1]) - Number(rightWindows[1]));
+  }
+  if (leftWindows && !String(b).includes("-")) return -1;
+  if (rightWindows && !String(a).includes("-")) return 1;
   return 0;
 }
 

@@ -1,0 +1,110 @@
+name: Windows builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*-win.*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows ${{ matrix.architecture }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-2022
+            target: x86_64-pc-windows-msvc
+          - architecture: arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    runs-on: ${{ matrix.runner }}
+    env:
+      CODEGRAPH_BUILD_TARGET: ${{ matrix.target }}
+      CODEGRAPH_BUILD_ARCHITECTURE: ${{ matrix.architecture }}
+      CODEGRAPH_TELEMETRY: 'off'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up the pinned Rust toolchain
+        run: |
+          $channelLine = Select-String -LiteralPath rust-toolchain.toml -Pattern '^channel\s*=\s*"([^"]+)"'
+          $channel = $channelLine.Matches[0].Groups[1].Value
+          $toolchain = "$channel-$env:CODEGRAPH_BUILD_TARGET"
+          rustup toolchain install $toolchain --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "RUSTUP_TOOLCHAIN=$toolchain" >> $env:GITHUB_ENV
+          $timestamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          "CODEGRAPH_BUILD_TIMESTAMP=$timestamp" >> $env:GITHUB_ENV
+          $clang = Get-Command clang.exe -ErrorAction Stop
+          "LIBCLANG_PATH=$(Split-Path -Parent $clang.Source)" >> $env:GITHUB_ENV
+
+      - name: Check the release version
+        id: version
+        run: |
+          $metadata = cargo metadata --no-deps --locked --format-version 1 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = ($metadata.packages | Where-Object name -eq 'codegraph-server').version
+          if (-not $version) { throw 'Could not read the server version.' }
+          $pins = @(
+            'mcp-package/bin/fetch-engine.js'
+            'jetbrains/src/main/kotlin/ai/codegraph/jetbrains/server/CodeGraphServerResolver.kt'
+          )
+          foreach ($path in $pins) {
+            $pin = Select-String -LiteralPath $path -Pattern 'ENGINE_VERSION\s*=\s*"([^"]+)"'
+            if ($pin.Matches[0].Groups[1].Value -cne $version) {
+              throw "Engine pin in $path does not match $version."
+            }
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match server version v$version."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Run Dart and Java integration tests
+        run: cargo test --release --locked --target $env:CODEGRAPH_BUILD_TARGET -p codegraph-dart -p codegraph-java --test integration_tests
+
+      - name: Build the Windows server
+        run: cargo build --release --locked --target $env:CODEGRAPH_BUILD_TARGET -p codegraph-server
+
+      - name: Package and smoke-test the release files
+        env:
+          CODEGRAPH_EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "codegraph-windows-$env:CODEGRAPH_BUILD_ARCHITECTURE"
+          $binary = Join-Path $PWD "target/$env:CODEGRAPH_BUILD_TARGET/release/codegraph-server.exe"
+          ./scripts/package-windows.ps1 -ServerPath $binary -OutputDirectory $stage -Architecture $env:CODEGRAPH_BUILD_ARCHITECTURE
+          $server = Join-Path $stage "codegraph-server-win32-$env:CODEGRAPH_BUILD_ARCHITECTURE.exe"
+          $version = & $server --version
+          if ($LASTEXITCODE -ne 0 -or $version -cne "codegraph-server $env:CODEGRAPH_EXPECTED_VERSION") {
+            throw "Unexpected server version: $version"
+          }
+          $revision = git rev-parse --short HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $info = @(& $server --info)
+          if ($LASTEXITCODE -ne 0 -or -not $info[0].EndsWith("($revision)")) {
+            throw 'The packaged server did not report the clean checkout revision.'
+          }
+          $runtime = [System.Runtime.InteropServices.NativeLibrary]::Load((Join-Path $stage 'onnxruntime.dll'))
+          try {
+            $null = [System.Runtime.InteropServices.NativeLibrary]::GetExport($runtime, 'OrtGetApiBase')
+          } finally {
+            [System.Runtime.InteropServices.NativeLibrary]::Free($runtime)
+          }
+          ./scripts/verify-dart-callgraph.ps1 -ServerPath $server
+
+      - name: Upload the Windows release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: codegraph-${{ steps.version.outputs.version }}-windows-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/codegraph-windows-${{ matrix.architecture }}/
+          if-no-files-found: error
