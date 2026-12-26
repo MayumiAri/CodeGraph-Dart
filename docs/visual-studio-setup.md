@@ -89,7 +89,7 @@ The extension launches the CodeGraph server as an LSP subprocess and exposes too
 
 ### Install
 
-1. Download `CodegraphExtension.vsix` from [releases](https://github.com/codegraph-ai/CodeGraph/releases)
+1. Download `CodegraphExtension.vsix` from [releases](https://github.com/MayumiAri/CodeGraph-Dart/releases)
 2. Double-click to install, or: `VSIXInstaller.exe CodegraphExtension.vsix`
 3. Restart Visual Studio
 

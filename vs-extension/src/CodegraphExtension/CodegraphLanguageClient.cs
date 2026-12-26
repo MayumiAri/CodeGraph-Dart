@@ -114,7 +114,7 @@ namespace CodegraphExtension
             throw new FileNotFoundException(
                 "CodeGraph server binary not found.\n" +
                 "Install via: npm install -g @astudioplus/codegraph-mcp\n" +
-                "Or download from: https://github.com/codegraph-ai/CodeGraph/releases");
+                "Or download from: https://github.com/MayumiAri/CodeGraph-Dart/releases");
         }
 
         private static string FindInPath(string executable)

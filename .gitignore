@@ -27,3 +27,4 @@ scripts/telemetry-summary.sh
 TODO.md
 TODO_*.md
 .mcp.json
+vs-extension/src/CodegraphExtension/obj/

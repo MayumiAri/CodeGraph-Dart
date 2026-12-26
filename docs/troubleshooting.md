@@ -50,7 +50,7 @@ Collect the details before reporting:
 
 1. Open the **CodeGraph** output channel (**View → Output**, then pick *CodeGraph*) and look for parse or engine-startup errors.
 2. Check the engine responds: `codegraph-server --info`.
-3. Open an issue at <https://github.com/codegraph-ai/CodeGraph/issues> with the output channel contents, your `codegraph.*` settings, and the languages in the workspace.
+3. Open an issue at <https://github.com/MayumiAri/CodeGraph-Dart/issues> with the output channel contents, your `codegraph.*` settings, and the languages in the workspace.
 
 ## Related
 

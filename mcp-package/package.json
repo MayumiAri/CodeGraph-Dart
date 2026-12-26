@@ -7,7 +7,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codegraph-ai/CodeGraph.git"
+    "url": "git+https://github.com/MayumiAri/CodeGraph-Dart.git"
   },
   "keywords": [
     "mcp",

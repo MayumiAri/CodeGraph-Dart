@@ -8,7 +8,7 @@
     "license": "Apache-2.0",
     "repository": {
         "type": "git",
-        "url": "https://github.com/codegraph-ai/codegraph"
+        "url": "https://github.com/MayumiAri/CodeGraph-Dart"
     },
     "engines": {
         "vscode": "^1.90.0"

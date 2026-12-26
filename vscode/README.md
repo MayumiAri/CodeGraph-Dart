@@ -47,7 +47,7 @@ CodeGraph's Symbols and Memories views live in the CodeGraph activity-bar contai
 
 ### MCP Server flags
 
-The engine's command-line flags (`--workspace`, `--exclude`, `--embedding-model`, `--full-body-embedding`, `--split-identifiers` and more) are documented in the [main README](https://github.com/codegraph-ai/codegraph#mcp-server-flags).
+The engine's command-line flags (`--workspace`, `--exclude`, `--embedding-model`, `--full-body-embedding`, `--split-identifiers` and more) are documented in the [main README](https://github.com/MayumiAri/CodeGraph-Dart#mcp-server-flags).
 
 ### VS Code settings
 
@@ -69,7 +69,7 @@ The engine's command-line flags (`--workspace`, `--exclude`, `--embedding-model`
 
 The static (model2vec) model is not bundled with the extension.
 The engine looks for it in `~/.codegraph/static_models/jina-code-static-256`, which is where the `@astudioplus/codegraph-mcp` npm install puts it, so a model in that location needs no setting at all.
-Set `codegraph.staticModelPath` only to point at a model somewhere else - for instance one you distilled yourself with [`scripts/distill_static_model.py`](https://github.com/codegraph-ai/codegraph/blob/main/scripts/distill_static_model.py).
+Set `codegraph.staticModelPath` only to point at a model somewhere else - for instance one you distilled yourself with [`scripts/distill_static_model.py`](https://github.com/MayumiAri/CodeGraph-Dart/blob/main/scripts/distill_static_model.py).
 
 Full-body embeddings are enabled by default. Function body text is captured at parse time with zero I/O overhead.
 
@@ -93,7 +93,7 @@ All names are prefixed with `codegraph_` (e.g. `codegraph_get_ai_context`); tool
 | PR analysis | 1 | One-call review context for a change |
 | Dead imports / ops structs | 2 | Unused imports, ops-struct callback implementors |
 
-→ **[Full tool reference](https://github.com/codegraph-ai/codegraph#tools)** — every tool with its description, and the pro/security surface.
+→ **[Full tool reference](https://github.com/MayumiAri/CodeGraph-Dart#tools)** — every tool with its description, and the pro/security surface.
 
 ---
 
@@ -104,7 +104,7 @@ Systems (C, C++, Rust, Zig, Objective-C), JVM (Java, Kotlin, Scala, Groovy, Cloj
 
 HTTP handler detection: Python (FastAPI/Flask/Django), TypeScript (NestJS), Java (Spring/JAX-RS), Go (stdlib/Gin/Echo/Fiber), C# (ASP.NET), Ruby (Rails), PHP (Laravel/Symfony).
 
-→ **[Full language table](https://github.com/codegraph-ai/codegraph#languages)**, including which languages need the `extra-languages` build.
+→ **[Full language table](https://github.com/MayumiAri/CodeGraph-Dart#languages)**, including which languages need the `extra-languages` build.
 
 ---
 
@@ -141,8 +141,8 @@ A single Rust binary serves both MCP and LSP protocols.
 ## Building from Source
 
 ```bash
-git clone https://github.com/codegraph-ai/codegraph
-cd codegraph
+git clone https://github.com/MayumiAri/CodeGraph-Dart
+cd CodeGraph-Dart
 cargo build --release -p codegraph-server    # Rust server
 cd vscode && npm install && npm run esbuild  # VS Code extension
 npx @vscode/vsce package                     # VSIX

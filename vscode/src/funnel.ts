@@ -32,7 +32,7 @@ export const FIRST_INDEX_CTA_SHOWN_KEY = 'codegraph.funnel.firstIndexCtaShown';
 export const INDEXED_CONTEXT_KEY = 'codegraph.indexed';
 
 const DOCS_ZERO_FILE_URL =
-    'https://github.com/codegraph-ai/CodeGraph/blob/main/docs/troubleshooting.md#no-files-indexed';
+    'https://github.com/MayumiAri/CodeGraph-Dart/blob/main/docs/troubleshooting.md#no-files-indexed';
 
 /**
  * File extensions the community parsers understand, one flat set so a single

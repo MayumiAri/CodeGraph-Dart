@@ -8,7 +8,7 @@
               Publisher="aStudioPlus" />
     <DisplayName>CodeGraph — Code Intelligence for Copilot</DisplayName>
     <Description xml:space="preserve">Cross-language code intelligence: call graphs, impact analysis, complexity metrics, semantic search. 28 tools for GitHub Copilot. 17 languages.</Description>
-    <MoreInfo>https://github.com/codegraph-ai/CodeGraph</MoreInfo>
+    <MoreInfo>https://github.com/MayumiAri/CodeGraph-Dart</MoreInfo>
     <License>LICENSE</License>
     <Icon>Resources/icon.png</Icon>
     <Tags>codegraph, code intelligence, copilot, ai, call graph, security, code analysis, lsp, mcp</Tags>

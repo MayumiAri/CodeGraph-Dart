@@ -3,7 +3,7 @@
   "name": "io.github.codegraph-ai/codegraph",
   "description": "Semantic code graph: 42 tools, 38 languages. Callers, impact, AI context, memory, PR review.",
   "repository": {
-    "url": "https://github.com/codegraph-ai/CodeGraph",
+    "url": "https://github.com/MayumiAri/CodeGraph-Dart",
     "source": "github"
   },
   "version": "0.21.2",

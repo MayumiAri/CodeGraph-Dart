@@ -118,7 +118,7 @@ codegraph-server --graph-only \
 ```
 
 This prints a ready-to-post markdown PR comment. A copy-paste workflow
-template lives at [`.github/workflows/codegraph-pr.yml`](https://github.com/codegraph-ai/CodeGraph/blob/main/.github/workflows/codegraph-pr.yml) in the main repo.
+template lives at [`.github/workflows/codegraph-pr.yml`](https://github.com/MayumiAri/CodeGraph-Dart/blob/main/.github/workflows/codegraph-pr.yml) in the main repo.
 
 ### Optional: automatic context injection in Claude Code
 
@@ -169,4 +169,4 @@ Opt out: set `CODEGRAPH_TELEMETRY=off` in your environment.
 
 ## License
 
-Apache-2.0 — [GitHub](https://github.com/codegraph-ai/CodeGraph)
+Apache-2.0 — [GitHub](https://github.com/MayumiAri/CodeGraph-Dart)

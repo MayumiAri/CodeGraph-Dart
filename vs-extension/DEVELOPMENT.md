@@ -129,4 +129,4 @@ These are WPF UserControls registered as `ToolWindowPane` in the package.
 
 | Repo | Location | Remote |
 |------|----------|--------|
-| codegraph (public) | `C:\Users\Administrator\projects\codegraph` | https://github.com/codegraph-ai/CodeGraph.git |
+| CodeGraph-Dart | `C:\Users\Administrator\projects\CodeGraph-Dart` | https://github.com/MayumiAri/CodeGraph-Dart.git |
